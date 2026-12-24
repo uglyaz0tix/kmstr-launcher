@@ -2,7 +2,7 @@
 PortSystem          1.0
 
 name                kamasutra-launcher
-version             0.1.4
+version             0.1.5
 categories          games
 platforms           darwin
 supported_archs     arm64
