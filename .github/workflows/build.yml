@@ -77,3 +77,46 @@ jobs:
           make_latest: 'false'
           overwrite_files: true
           files: release-assets/*
+
+  # Keeps the Homebrew formula and the MacPorts Portfile in sync with the
+  # freshly built binaries (version + sha256 from the GitHub asset digests).
+  packaging:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Read release asset digests
+        id: digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha_of() {
+            gh api "repos/${{ github.repository }}/releases/tags/$1" \
+              --jq ".assets[] | select(.name==\"$2\") | .digest" 2>/dev/null | sed 's/^sha256://' | head -n1
+          }
+          echo "mac_arm=$(sha_of launcher-macos kmstr-launcher-macos-arm64)" >> "$GITHUB_OUTPUT"
+          echo "mac_x64=$(sha_of launcher-macos kmstr-launcher-macos-x86_64)" >> "$GITHUB_OUTPUT"
+          echo "linux=$(sha_of launcher-linux kmstr-launcher-linux-x64)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Update Formula and Portfile
+        run: |
+          python3 scripts/update-packaging.py "0.1.${{ github.run_number }}" \
+            "${{ steps.digests.outputs.mac_arm }}" \
+            "${{ steps.digests.outputs.mac_x64 }}" \
+            "${{ steps.digests.outputs.linux }}"
+
+      - name: Commit packaging files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/kamasutra-launcher.rb macports/Portfile
+          if git diff --cached --quiet; then
+            echo "packaging files already up to date"
+            exit 0
+          fi
+          git commit -m "chore: packaging checksums for build ${{ github.run_number }}"
+          git push

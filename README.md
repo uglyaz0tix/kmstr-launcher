@@ -103,6 +103,34 @@ powershell -ExecutionPolicy Bypass -File scripts\build-vendor.ps1 -SkipPayload #
 
 `build-vendor.ps1` compiles `tools\java\KmstrPatcher.java` and takes the payload from `work\kmstr-official.jar` in `KMSTR_CLIENT_DIR` (default `%USERPROFILE%\kmstr-client`). It also picks up JDK 17 from `KMSTR_JDK` or the Adoptium install. `scripts\build.ps1 -Vendor` rebuilds the vendor jars and then the exe, since they're baked in with `include_bytes!`.
 
+## Homebrew and MacPorts
+
+The repo carries packaging definitions for the macOS/Linux binaries, and CI bumps their version and checksums after every successful build (the `packaging` job in `build.yml`):
+
+- `Formula/kamasutra-launcher.rb` — Homebrew formula for macOS (Apple Silicon / Intel) and Linux x64.
+- `macports/Portfile` — MacPorts port for Apple Silicon.
+
+Homebrew (macOS/Linux):
+
+```bash
+brew tap uglyaz0tix/kmstr-launcher https://github.com/uglyaz0tix/kmstr-launcher
+brew install kamasutra-launcher
+```
+
+Or from a checkout without a tap: `brew install --formula ./Formula/kamasutra-launcher.rb`.
+
+MacPorts (macOS arm64) — drop the Portfile into a local ports tree:
+
+```bash
+sudo mkdir -p /opt/local/var/macports/sources/local/ports/games
+sudo cp -R macports /opt/local/var/macports/sources/local/ports/games/kamasutra-launcher
+echo "file:///opt/local/var/macports/sources/local/ports" | sudo tee -a /opt/local/etc/macports/sources.conf
+sudo portindex /opt/local/var/macports/sources/local/ports
+sudo port install kamasutra-launcher
+```
+
+Both fetch binaries from the `launcher-macos` / `launcher-linux` prereleases. **Note:** the repository is private, so Homebrew/MacPorts can only download those assets if they can authenticate (a public mirror/release repo works without extra setup). The launcher still needs Java 17+ and a client folder with `libs/cef` (and `libs/authlib-injector.jar` for ely.by) — set `KMSTR_CLIENT_DIR` or pick it in Settings.
+
 ## Data layout
 
 `%APPDATA%\kmstr-launcher` on Windows, `~/.local/share/kmstr-launcher` on Linux, `~/Library/Application Support/kmstr-launcher` on macOS. `KMSTR_DATA_DIR` overrides all of that.

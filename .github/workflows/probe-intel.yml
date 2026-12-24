@@ -1,0 +1,10 @@
+name: probe-intel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    steps:
+      - run: uname -m

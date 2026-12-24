@@ -1,0 +1,30 @@
+# -*- coding: utf-8; mode: tcl; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- vim: fdm=marker:et:sw=4:
+PortSystem          1.0
+
+name                kamasutra-launcher
+version             0.1.0
+categories          games
+platforms           darwin
+supported_archs     arm64
+license             Restrictive
+maintainers         {uglyaz0tix @uglyaz0tix} openmaintainer
+
+description         Launcher for the kamasutra Minecraft 1.20.1 client
+long_description    Downloads vanilla Minecraft 1.20.1, patches it with the \
+                    kamasutra patcher and keeps the client patch updated from \
+                    GitHub Releases. Bundle for Apple Silicon.
+
+homepage            https://github.com/uglyaz0tix/kmstr-launcher
+
+master_sites        https://github.com/uglyaz0tix/kmstr-launcher/releases/download/launcher-macos/
+distfiles           kmstr-launcher-macos-arm64
+checksums           sha256 c198a3932c902108c8fcee8ea5925ee6e375814f15fad0434bd3e8b73bb209a1
+
+use_configure       no
+build {}
+
+extract {}
+
+destroot {
+    xinstall -m 0755 ${distpath}/${distfiles} ${destroot}${prefix}/bin/kamasutra-launcher
+}
