@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-vendor.ps1 -SkipPayload #
 
 The repo carries packaging definitions for the macOS/Linux binaries, and CI bumps their version and checksums after every successful build (the `packaging` job in `build.yml`):
 
-- `Formula/kamasutra-launcher.rb` — Homebrew formula for macOS (Apple Silicon / Intel) and Linux x64.
+- `Formula/kamasutra-launcher.rb` — Homebrew formula for macOS (Apple Silicon) and Linux x64.
 - `macports/Portfile` — MacPorts port for Apple Silicon.
 
 Homebrew (macOS/Linux):

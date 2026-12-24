@@ -5,15 +5,10 @@ class KamasutraLauncher < Formula
   license "Proprietary"
 
   on_macos do
-    on_arm do
-      url "https://github.com/uglyaz0tix/kmstr-launcher/releases/download/launcher-macos/kmstr-launcher-macos-arm64"
-      sha256 "c198a3932c902108c8fcee8ea5925ee6e375814f15fad0434bd3e8b73bb209a1" # macos-arm64
-    end
+    depends_on arch: :arm64
 
-    on_intel do
-      url "https://github.com/uglyaz0tix/kmstr-launcher/releases/download/launcher-macos/kmstr-launcher-macos-x86_64"
-      sha256 "0000000000000000000000000000000000000000000000000000000000000000" # macos-x86_64
-    end
+    url "https://github.com/uglyaz0tix/kmstr-launcher/releases/download/launcher-macos/kmstr-launcher-macos-arm64"
+    sha256 "c198a3932c902108c8fcee8ea5925ee6e375814f15fad0434bd3e8b73bb209a1" # macos-arm64
   end
 
   on_linux do
@@ -24,10 +19,8 @@ class KamasutraLauncher < Formula
   end
 
   def install
-    if OS.mac? && Hardware::CPU.arm?
+    if OS.mac?
       bin.install "kmstr-launcher-macos-arm64" => "kamasutra-launcher"
-    elsif OS.mac?
-      bin.install "kmstr-launcher-macos-x86_64" => "kamasutra-launcher"
     else
       bin.install "kmstr-launcher-linux-x64" => "kamasutra-launcher"
     end

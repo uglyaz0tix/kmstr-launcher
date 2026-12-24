@@ -19,8 +19,11 @@ def replace_sha(text, marker, sha):
         return text
     pattern = re.compile(r'(sha256 ")[0-9a-f]{64}(" # ' + re.escape(marker) + r")")
     new_text, n = pattern.subn(lambda m: m.group(1) + sha + m.group(2), text)
+    if n == 0:
+        # the formula no longer ships that platform (e.g. Intel mac) - nothing to update
+        return text
     if n != 1:
-        raise SystemExit("marker %s not found exactly once in formula" % marker)
+        raise SystemExit("marker %s found more than once in formula" % marker)
     return new_text
 
 
