@@ -115,6 +115,8 @@ pub struct Snapshot {
     pub profile: String,
     /// Total time played in Minecraft across all launches, in seconds.
     pub playtime_seconds: u64,
+    /// True when `<clientDir>\libs\authlib-injector.jar` (ely.by patch) is present and valid.
+    pub ely_patch: bool,
     pub java: Option<JavaView>,
     pub paths: PathsView,
     pub hooks: HookView,
@@ -332,6 +334,7 @@ impl Shared {
             exit_code: g.exit_code,
             profile: crate::launch::profile_name(&g.config.username, &paths.game),
             playtime_seconds: g.playtime_secs,
+            ely_patch: crate::authlib::is_installed(&paths),
             config: g.config.clone(),
             java: g.java.clone(),
             paths: PathsView::from(&paths),
@@ -367,6 +370,7 @@ impl Shared {
             exit_code: g.exit_code,
             profile: crate::launch::profile_name(&g.config.username, &paths.game),
             playtime_seconds: g.playtime_secs,
+            ely_patch: crate::authlib::is_installed(&paths),
             config: g.config.clone(),
             java: g.java.clone(),
             paths: PathsView::from(&paths),

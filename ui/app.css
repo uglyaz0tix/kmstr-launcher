@@ -781,6 +781,9 @@ body[data-phase="error"] #activity { color: var(--danger); }
 .link-btn .ico { width: 14px; height: 14px; }
 .link-btn:hover { background: rgba(var(--ink), .06); color: var(--text); }
 #settings-reset { margin-right: 0; padding: 0 9px; height: 28px; }
+.ely-row { display: flex; align-items: center; gap: 10px; }
+.ely-row .btn-ghost { align-self: flex-start; }
+#btn-authlib[disabled] { opacity: .55; cursor: default; }
 body[data-phase="error"] #log-link { color: var(--text); }
 
 /* --------------------------------------------------------------- settings */

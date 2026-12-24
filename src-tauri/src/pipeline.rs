@@ -111,6 +111,17 @@ fn run(shared: &Shared) -> Result<(), String> {
         g.java = Some(jv.clone());
         g.log(format!("java: {} ({})", jv.version, jv.path));
     });
+    // ely.by accounts need authlib-injector: download it during setup so Play is instant
+    if crate::launch::active_kind(&paths.game).as_deref() == Some("ely") && !crate::authlib::is_installed(&paths) {
+        set_activity(shared, "Downloading Ely.by patch", true);
+        let log = |line: String| {
+            shared.update(true, |g| g.log(line));
+        };
+        match crate::authlib::ensure(&paths, &log) {
+            Ok(()) => shared.update(true, |g| g.log("ely.by patch ready (authlib-injector)".to_string())),
+            Err(e) => shared.update(true, |g| g.log(format!("ely.by patch download failed: {}", e))),
+        }
+    }
     set_activity(shared, "Reading version manifest", true);
 
     // ------------------------------------------------------------ manifest

@@ -29,12 +29,12 @@ On startup the setup pipeline runs through these steps:
 
 **Play** then starts `net.minecraft.client.main.Main` with the CEF jars from `<clientDir>\libs\cef`, the patched jar and the Minecraft libraries. JVM flags match `run.bat`; stdout/stderr go to `<gameDir>\logs\launcher-game.log` so a crash before log4j wakes up still leaves a trace.
 
-The patcher and payload are baked into the exe (`include_bytes!`), so a fresh machine only needs Java 17+ and the CEF jars in the client folder.
+The patcher and payload are baked into the exe (`include_bytes!`), so a fresh machine only needs Java 17+ and the CEF jars in the client folder (the ely.by patch downloads itself).
 
 ## Accounts
 
 - **Offline** — added right in the client menu (Add account → nickname). The launcher just follows whichever account is active in `accounts.txt`.
-- **ely.by** — the client logs in with email/nickname + password (and the 2FA code if the account has 2FA enabled) against `authserver.ely.by` and saves the access token. Before launching, the launcher passes the real UUID and token to the game and adds `-javaagent:<clientDir>\libs\authlib-injector.jar=ely.by`. That's what makes ely.by skins and online servers work. If `authlib-injector.jar` is missing, Play stops with a clear error instead of starting a half-working session.
+- **ely.by** — the client logs in with email/nickname + password (and the 2FA code if the account has 2FA enabled) against `authserver.ely.by` and saves the access token. Before launching, the launcher passes the real UUID and token to the game and adds `-javaagent:<clientDir>\libs\authlib-injector.jar=ely.by`. That's what makes ely.by skins and online servers work. The **authlib-injector** jar (the "Ely.by patch") is downloaded automatically: during setup when an ely.by account is active, again before Play if it's missing, and on demand via **Settings → Download Ely.by patch** (it always grabs the newest release from `yushijinhun/authlib-injector`, with a pinned v1.2.8 fallback).
 
 ## Build
 
@@ -75,7 +75,7 @@ tools\kmstr-patcher.jar, kmstr-payload.jar
 `config.json` keys: `username`, `xmsMb`, `xmxMb`, `width`, `height`, `javaPath`, `gameDir`, `assetsDir`, `clientDir`. Empty values mean "auto":
 
 - `javaPath` — autodetect;
-- `clientDir` — `KMSTR_CLIENT_DIR` or `%USERPROFILE%\kmstr-client`; its `libs\cef` supplies the CEF jars and `libs\authlib-injector.jar` is used for ely.by;
+- `clientDir` — `KMSTR_CLIENT_DIR` or `%USERPROFILE%\kmstr-client`; its `libs\cef` supplies the CEF jars and `libs\authlib-injector.jar` is the ely.by patch (auto-downloaded when needed);
 - `assetsDir` — first folder with `indexes\5.json` (Prism/ElyPrism `assets` or `.minecraft\assets`), otherwise `<data>\assets`;
 - `gameDir` — `<data>\game`.
 
@@ -84,7 +84,7 @@ On first run the launcher also tries to import the old `run.cfg` from `%USERPROF
 ## Where things live
 
 ```
-src-tauri/src/main.rs      Tauri commands: get_state, save_config, start_prepare, play, open_game_folder, window_*
+src-tauri/src/main.rs      Tauri commands: get_state, save_config, start_prepare, play, download_ely_patch, open_game_folder, window_*
 src-tauri/src/config.rs    Config, paths, data dir, legacy run.cfg import
 src-tauri/src/state.rs     shared state, Snapshot, log ring buffer, "state" events
 src-tauri/src/pipeline.rs  the setup pipeline
@@ -93,6 +93,7 @@ src-tauri/src/net.rs       HTTP (native-tls, schannel on Windows), SHA-1
 src-tauri/src/patch.rs     tool selection, stamp, running KmstrPatcher
 src-tauri/src/java.rs      finding and probing Java
 src-tauri/src/launch.rs    classpath, JVM flags, accounts.txt, ely.by, spawning the game
+src-tauri/src/authlib.rs   authlib-injector (Ely.by patch) download into <clientDir>\libs
 src-tauri/vendor/          kmstr-patcher.jar, kmstr-payload.jar, patched webview2-com-sys (include_bytes!)
 tools/java/KmstrPatcher.java  patcher source
 ui/                        frontend: index.html, app.css, app.js (no build step)

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod authlib;
 mod config;
 mod java;
 mod launch;
@@ -53,6 +54,33 @@ fn start_prepare(shared: tauri::State<'_, Shared>) -> Result<(), String> {
 #[tauri::command]
 fn play(shared: tauri::State<'_, Shared>) -> Result<(), String> {
     launch::play(&shared)
+}
+
+/// "Download Ely.by patch" in Settings: fetches authlib-injector.jar into
+/// `<clientDir>\libs`. Safe to press again: it always grabs the newest release.
+#[tauri::command]
+fn download_ely_patch(shared: tauri::State<'_, Shared>) -> Result<String, String> {
+    let paths = {
+        let g = shared.lock();
+        shared.paths(&g)
+    };
+    shared.update(true, |g| g.log("downloading authlib-injector (ely.by patch)".to_string()));
+    let log = |line: String| {
+        shared.update(true, |g| g.log(line));
+    };
+    match authlib::download(&paths, &log) {
+        Ok(size) => {
+            shared.update(true, |g| {
+                g.log(format!("ely.by patch ready (authlib-injector, {} KB)", size / 1024));
+                g.activity = "Ely.by patch ready".to_string();
+            });
+            Ok(format!("Ely.by patch downloaded ({} KB)", size / 1024))
+        }
+        Err(e) => {
+            shared.update(true, |g| g.log(format!("ely.by patch download failed: {}", e)));
+            Err(format!("Could not download the Ely.by patch: {}", e))
+        }
+    }
 }
 
 #[tauri::command]
@@ -114,6 +142,7 @@ fn main() {
             save_config,
             start_prepare,
             play,
+            download_ely_patch,
             open_game_folder,
             window_minimize,
             window_toggle_maximize,

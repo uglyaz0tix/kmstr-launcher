@@ -39,12 +39,6 @@ const CEF_JARS: [&str; 6] = [
     "jcef-natives-windows-amd64.jar",
 ];
 
-/// authlib-injector for ely.by accounts: `<client>/libs/authlib-injector.jar`.
-fn authlib_agent(paths: &Paths) -> PathBuf {
-    let libs = paths.cef_dir.parent().unwrap_or(&paths.cef_dir);
-    libs.join("authlib-injector.jar")
-}
-
 fn jvm_flags(xms_mb: u32, xmx_mb: u32) -> Vec<String> {
     let mut f: Vec<String> = Vec::with_capacity(28);
     for s in [
@@ -177,12 +171,15 @@ fn spawn_game(shared: &Shared) -> Result<Child, String> {
     cmd.args(jvm_flags(cfg.xms_mb, cfg.xmx_mb));
     if let Some(a) = &account {
         if a.kind == "ely" {
-            let agent = authlib_agent(&paths);
-            if !agent.is_file() {
-                return Err(format!(
-                    "authlib-injector.jar is missing for ely.by accounts: put authlib-injector.jar into {}",
-                    agent.display()
-                ));
+            let agent = crate::authlib::agent_path(&paths);
+            if !crate::authlib::is_valid(&agent) {
+                // missing or broken: grab the newest authlib-injector right now
+                let log = |line: String| {
+                    shared.update(true, |g| g.log(line));
+                };
+                crate::authlib::ensure(&paths, &log).map_err(|e| {
+                    format!("Could not download the ely.by patch (authlib-injector): {}", e)
+                })?;
             }
             // authlib-injector maps authlib's Mojang endpoints to ely.by
             cmd.arg(format!("-javaagent:{}={}", agent.display(), "ely.by"));
@@ -284,6 +281,11 @@ pub fn parse_accounts(text: &str) -> Option<ActiveAccount> {
 fn active_account(game_dir: &Path) -> Option<ActiveAccount> {
     let text = fs::read_to_string(game_dir.join("kmstr").join("accounts.txt")).ok()?;
     parse_accounts(&text)
+}
+
+/// Type of the active account in `accounts.txt` (`offline`, `ely`, ...), if any.
+pub fn active_kind(game_dir: &Path) -> Option<String> {
+    active_account(game_dir).map(|a| a.kind)
 }
 
 fn fallback_profile(username: &str) -> String {

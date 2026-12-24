@@ -50,6 +50,8 @@
   var sizeValue = $('#f-size-value');
   var javaInput = $('#f-javapath'), javaInfo = $('#f-java-info'), javaHint = $('#f-java-hint');
   var clientInput = $('#f-clientdir'), clientHint = $('#f-client-hint');
+  var authlibBtn = $('#btn-authlib'), authlibInfo = $('#f-authlib-info'), authlibHint = $('#f-authlib-hint');
+  var authlibBusy = false;
   var assetsInput = $('#f-assetsdir'), assetsHint = $('#f-assets-hint');
   var gameInput = $('#f-gamedir'), gameHint = $('#f-game-hint');
   var settingsForm = $('#settings-form');
@@ -99,6 +101,7 @@
     if (IS_TAURI) return null;
     var q = new URLSearchParams(location.search);
     var kind = q.get('mock') || 'ready';
+    var elyPatch = q.get('ely') === '1';
     var seq = 0;
     var listener = null;
     var savedCfg = null;
@@ -219,6 +222,7 @@
         config: JSON.parse(JSON.stringify(config)),
         profile: profile,
         playtimeSeconds: kind === 'running' ? 45247 : 45240,
+        elyPatch: !!elyPatch,
         java: kind === 'fresh' ? null : JAVA,
         paths: PATHS,
         hooks: { done: hookDone, total: 18, label: kind === 'patching' ? 'shield: layer' : '' },
@@ -257,6 +261,12 @@
               config = next;
               resolve(JSON.parse(JSON.stringify(config)));
               if (changed) { kind = 'patching'; push(); }
+            } else if (cmd === 'download_ely_patch') {
+              window.setTimeout(function () {
+                elyPatch = true;
+                push();
+                resolve('Ely.by patch downloaded (preview)');
+              }, 500);
             } else if (cmd === 'window_close') { toast('Window control: close (preview)'); resolve(null); }
             else if (cmd === 'window_minimize' || cmd === 'window_toggle_maximize' || cmd === 'window_drag') resolve(null);
             else resolve(null);
@@ -566,6 +576,10 @@
     setHint(clientHint, 'CEF jars are read from ' + s.paths.cef);
     setHint(assetsHint, 'Using ' + s.paths.assets);
     setHint(gameHint, 'Using ' + s.paths.game);
+    if (authlibInfo) setText(authlibInfo, s.elyPatch ? 'Installed' : 'Not installed');
+    if (authlibHint) {
+      setHint(authlibHint, 'authlib-injector for ely.by accounts -> ' + s.paths.client + '\\libs\\authlib-injector.jar');
+    }
   }
 
   function fillForm(cfg) {
@@ -696,6 +710,30 @@
   btnFolder.addEventListener('click', function () {
     invoke('open_game_folder').then(function () { toast('Game folder opened'); }, function (e) { toast(fmtErr(e), 'warn'); });
   });
+
+  if (authlibBtn) {
+    authlibBtn.addEventListener('click', function () {
+      if (authlibBusy) return;
+      authlibBusy = true;
+      authlibBtn.setAttribute('disabled', '');
+      authlibBtn.textContent = 'Downloading…';
+      invoke('download_ely_patch').then(function (msg) {
+        authlibBusy = false;
+        authlibBtn.removeAttribute('disabled');
+        authlibBtn.textContent = 'Download Ely.by patch';
+        toast(typeof msg === 'string' && msg ? msg : 'Ely.by patch downloaded');
+        if (state) {
+          state.elyPatch = true;
+          renderFormHints(state);
+        }
+      }, function (e) {
+        authlibBusy = false;
+        authlibBtn.removeAttribute('disabled');
+        authlibBtn.textContent = 'Download Ely.by patch';
+        toast(fmtErr(e), 'warn');
+      });
+    });
+  }
 
   $all('.wc').forEach(function (btn) {
     btn.addEventListener('click', function () {
