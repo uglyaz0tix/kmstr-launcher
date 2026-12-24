@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>kamasutra</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-phase="preparing" data-view="main">
+
+<!-- 24-unit lucide grid, shown at 16px so the stroke lands on 1.5px -->
+<svg class="icons" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+</svg>
+
+<div id="bg"></div>
+<div id="veil"></div>
+
+<div id="stage">
+  <!-- ------------------------------------------------------------- top bar -->
+  <header id="bar">
+    <div class="brand" draggable="false">
+      <img class="mark" src="logo.svg" alt="" draggable="false">
+      <span class="word">kamasutra</span>
+    </div>
+
+    <div class="bar-right">
+      <button id="settings-chip" class="chip" type="button" aria-expanded="false" aria-controls="settings-view">
+        <svg class="ico chip-ico"><use href="#i-sliders"/></svg>
+        <span class="chip-label">Settings</span>
+        <svg class="ico chev"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div class="winctl" role="group" aria-label="Window">
+        <button class="wc" type="button" data-act="min" title="Minimize" aria-label="Minimize"><svg class="ico"><use href="#i-minus"/></svg></button>
+        <button class="wc" type="button" data-act="max" title="Maximize" aria-label="Maximize"><svg class="ico"><use href="#i-square"/></svg></button>
+        <button class="wc" type="button" data-act="close" title="Close" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ---------------------------------------------------------------- hero -->
+  <section id="hero">
+    <div id="hello">Hey, <span class="hello-name" id="hello-name">Player</span></div>
+
+    <div id="menu">
+      <button id="play" class="act primary" type="button" data-mode="play">
+        <span class="play-ico">
+          <svg class="ico i-play"><use href="#i-play"/></svg>
+          <span class="spinner i-wait"></span>
+          <span class="eq i-run"><i></i><i></i><i></i></span>
+          <svg class="ico i-retry"><use href="#i-retry"/></svg>
+        </span>
+        <span class="play-label" id="play-label">Play</span>
+        <span class="play-meta" id="play-meta"></span>
+      </button>
+
+      <button id="btn-verify" class="act quiet" type="button">
+        <svg class="ico"><use href="#i-shield"/></svg>
+        <span class="play-label">Verify files</span>
+      </button>
+      <button id="btn-folder" class="act quiet" type="button">
+        <svg class="ico"><use href="#i-folder"/></svg>
+        <span class="play-label">Open game folder</span>
+      </button>
+    </div>
+
+    <!-- total Minecraft play time, bottom-left corner -->
+    <div id="playtime" title="Total time played in Minecraft">
+      <svg class="ico"><use href="#i-clock"/></svg>
+      <span class="pt-label">Played</span>
+      <span id="playtime-value">0m</span>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------------- panel -->
+  <section id="panel" data-view="main" aria-live="polite">
+
+    <!-- installation -------------------------------------------------- -->
+    <div id="main-view" class="view">
+      <div class="view-head">
+        <h1 class="view-title">Installation</h1>
+        <div class="view-meta">
+          <span class="meta-tag">1.20.1</span>
+          <span class="meta-sep"></span>
+          <span class="meta-pct" id="overall-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="hair" id="overall-bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="overall-fill"></span>
+      </div>
+
+      <ol id="steps">
+        <li class="step" data-id="runtime" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Java runtime</span>
+          <span class="st-detail"></span>
+        </li>
+        <li class="step" data-id="manifest" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Version manifest</span>
+          <span class="st-detail"></span>
+        </li>
+        <li class="step" data-id="client" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Client jar</span>
+          <span class="st-detail"></span>
+        </li>
+        <li class="step" data-id="patch" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Autopatch</span>
+          <span class="st-detail"></span>
+        </li>
+        <li class="step" data-id="libraries" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Libraries</span>
+          <span class="st-detail"></span>
+        </li>
+        <li class="step" data-id="natives" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Natives</span>
+          <span class="st-detail"></span>
+        </li>
+        <li class="step" data-id="assets" data-status="pending">
+          <span class="st-ico">
+            <span class="mk mk-dot"></span>
+            <span class="mk mk-spin"></span>
+            <svg class="ico mk mk-done"><use href="#i-check"/></svg>
+            <svg class="ico mk mk-error"><use href="#i-alert"/></svg>
+          </span>
+          <span class="st-title">Assets</span>
+          <span class="st-detail"></span>
+        </li>
+      </ol>
+
+      <div class="view-foot">
+        <div class="activity">
+          <span id="act-dot"></span>
+          <span id="activity">Starting up</span>
+        </div>
+        <button id="log-link" class="link-btn" type="button">
+          <svg class="ico"><use href="#i-log"/></svg>
+          <span>View log</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- settings ------------------------------------------------------ -->
+    <div id="settings-view" class="view" aria-hidden="true">
+      <div class="view-head">
+        <div class="head-left">
+          <button id="settings-back" class="icon-btn" type="button" title="Back" aria-label="Back"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+          <h1 class="view-title">Settings</h1>
+        </div>
+        <button id="settings-reset" class="link-btn" type="button">Reset</button>
+      </div>
+
+      <form id="settings-form" autocomplete="off" novalidate>
+        <div class="form-scroll" id="form-scroll">
+
+          <div class="opt">
+            <div class="opt-head">
+              <span class="opt-label">Maximum memory</span>
+              <span class="opt-value" id="f-xmx-value">6 GB</span>
+            </div>
+            <div class="segs" id="f-xmx" role="group" aria-label="Maximum memory"></div>
+          </div>
+
+          <div class="opt">
+            <div class="opt-head">
+              <span class="opt-label">Minimum memory</span>
+              <span class="opt-value" id="f-xms-value">2 GB</span>
+            </div>
+            <div class="segs" id="f-xms" role="group" aria-label="Minimum memory"></div>
+          </div>
+
+          <div class="opt">
+            <div class="opt-head">
+              <span class="opt-label">Window</span>
+              <span class="opt-value" id="f-size-value">1280 × 720</span>
+            </div>
+            <div class="segs" id="f-presets" role="group" aria-label="Window size presets"></div>
+            <div class="size-row">
+              <input class="input num" id="f-width" type="number" min="640" max="7680" step="10" inputmode="numeric" aria-label="Width">
+              <span class="times">×</span>
+              <input class="input num" id="f-height" type="number" min="480" max="4320" step="10" inputmode="numeric" aria-label="Height">
+              <span class="size-unit">pixels</span>
+            </div>
+          </div>
+
+          <label class="opt" for="f-javapath">
+            <div class="opt-head">
+              <span class="opt-label">Java runtime</span>
+              <span class="opt-value" id="f-java-info">Detecting…</span>
+            </div>
+            <input class="input" id="f-javapath" type="text" spellcheck="false" autocomplete="off" placeholder="Auto-detect">
+            <div class="hint" id="f-java-hint"></div>
+          </label>
+
+          <label class="opt" for="f-clientdir">
+            <div class="opt-head">
+              <span class="opt-label">Client folder</span>
+            </div>
+            <input class="input" id="f-clientdir" type="text" spellcheck="false" autocomplete="off" placeholder="kmstr-client">
+            <div class="hint" id="f-client-hint"></div>
+          </label>
+
+          <label class="opt" for="f-assetsdir">
+            <div class="opt-head">
+              <span class="opt-label">Assets folder</span>
+            </div>
+            <input class="input" id="f-assetsdir" type="text" spellcheck="false" autocomplete="off" placeholder="Auto-detect, or download into launcher data">
+            <div class="hint" id="f-assets-hint"></div>
+          </label>
+
+          <label class="opt" for="f-gamedir">
+            <div class="opt-head">
+              <span class="opt-label">Game folder</span>
+            </div>
+            <input class="input" id="f-gamedir" type="text" spellcheck="false" autocomplete="off" placeholder="Launcher data\game">
+            <div class="hint" id="f-game-hint"></div>
+          </label>
+
+        </div>
+
+        <div class="form-foot">
+          <div class="form-error" id="form-error" role="alert"></div>
+          <button type="button" id="settings-close" class="btn-ghost">Close</button>
+          <button type="submit" id="settings-apply" class="btn-primary">Apply</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<!-- ------------------------------------------------------------------ log -->
+<div id="scrim" data-close="modal"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="log-title">
+  <div class="modal-head">
+    <div class="modal-title" id="log-title">Log</div>
+    <button class="icon-btn" id="log-close" type="button" title="Close" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="log-body" id="log-body" tabindex="0"></div>
+  <div class="modal-foot">
+    <span class="modal-note" id="log-note"></span>
+    <button class="btn-ghost" id="log-copy" type="button">
+      <svg class="ico"><use href="#i-copy"/></svg>
+      <span>Copy</span>
+    </button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

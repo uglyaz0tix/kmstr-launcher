@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Мягкий бело-серый градиент на стойке с плавным уходом в серый у среза -->
+    <linearGradient id="kStem" x1="204" y1="210" x2="384" y2="814" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="48%" stop-color="#E6E8ED" />
+      <stop offset="100%" stop-color="#868B96" />
+    </linearGradient>
+
+    <!-- Градиент на правом крыле: темнее у «талии» K, чтобы сгиб сразу считывался -->
+    <linearGradient id="kWing" x1="418" y1="512" x2="808" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7D828D" />
+      <stop offset="52%" stop-color="#E5E7EC" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+
+    <filter id="softLift" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#22252C" flood-opacity="0.14" />
+    </filter>
+  </defs>
+
+  <g filter="url(#softLift)">
+    <!-- Полная вертикальная стойка K с мягким верхом и фирменной волной внизу -->
+    <path
+      d="M 294 200
+         C 344 200, 384 240, 384 290
+         L 384 724
+         C 384 774, 344 814, 294 814
+         L 216 814
+         C 206 814, 204 808, 206 794
+         C 214 742, 238 702, 274 666
+         C 286 654, 278 634, 260 634
+         L 246 634
+         C 222 634, 204 614, 204 590
+         L 204 290
+         C 204 240, 244 200, 294 200
+         Z"
+      fill="url(#kStem)"
+    />
+
+    <!-- Правое крыло K с выраженным внутренним вырезом и более длинными лучами -->
+    <path
+      d="M 656 226
+         C 694 188, 756 188, 794 226
+         C 832 264, 832 326, 794 364
+         L 646 512
+         L 794 660
+         C 832 698, 832 760, 794 798
+         C 756 836, 694 836, 656 798
+         L 442 584
+         C 402 544, 402 480, 442 440
+         Z"
+      fill="url(#kWing)"
+    />
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+name: release-patch
+
+# Publishes the client patch (payload + patcher jars) as a GitHub Release.
+# The launcher polls `releases/latest` on every setup run and downloads these
+# assets when their ids change (see src-tauri/src/update.rs).
+#
+# Push a tag like `patch-1`, or run this workflow manually:
+#   git tag patch-1 && git push origin patch-1
+# The jars come from src-tauri/vendor/ (refresh them first with
+# `scripts/build.ps1 -Vendor` on the machine that builds the client).
+
+on:
+  push:
+    tags:
+      - 'patch-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. patch-1)'
+        required: true
+        default: 'patch-latest'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release-assets
+          cp src-tauri/vendor/kmstr-payload.jar release-assets/kmstr-payload.jar
+          cp src-tauri/vendor/kmstr-patcher.jar release-assets/kmstr-patcher.jar
+          ls -la release-assets
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: ${{ inputs.tag || github.ref_name }}
+          make_latest: true
+          files: |
+            release-assets/kmstr-payload.jar
+            release-assets/kmstr-patcher.jar
