@@ -1,151 +1,158 @@
-# kamasutra launcher
+<p align="center"><img src="src-tauri/icons/icon.png" width="88" alt="kamasutra"></p>
 
-Лаунчер для клиента **kamasutra** (Minecraft 1.20.1) на Rust + Tauri v2.
-Сам скачивает ванильный клиент Mojang, сразу после загрузки патчит его
-встроенным патчером и докачивает библиотеки, нативы и ассеты, после чего
-запускает клиент.
+<h1 align="center">kamasutra launcher</h1>
 
-## Что делает
+<p align="center">
+  <img src="https://img.shields.io/badge/Minecraft-1.20.1-0b0c0e?style=flat-square&logo=minecraft&logoColor=white" alt="Minecraft 1.20.1">
+  <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-v2-0b0c0e?style=flat-square&logo=tauri&logoColor=white" alt="Rust + Tauri v2">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0b0c0e?style=flat-square" alt="Windows, Linux, macOS">
+  <img src="https://img.shields.io/badge/patch-45%20hooks-0b0c0e?style=flat-square" alt="45 hooks">
+  <img src="https://img.shields.io/badge/license-private-0b0c0e?style=flat-square" alt="private">
+</p>
 
-Один проход конвейера (в фоне, с прогрессом в окне):
+<p align="center">
+  <a href="https://github.com/uglyaz0tix/kmstr-launcher/actions/workflows/build.yml"><img src="https://github.com/uglyaz0tix/kmstr-launcher/actions/workflows/build.yml/badge.svg" alt="build-launcher"></a>
+  <a href="https://github.com/uglyaz0tix/kmstr-launcher/releases"><img src="https://img.shields.io/badge/patch%20releases-GitHub-0b0c0e?style=flat-square&logo=github&logoColor=white" alt="patch releases"></a>
+</p>
 
-1. **Java runtime** — ищет JDK 17+ (указанный путь → `JAVA_HOME` → PATH →
-   Adoptium/Temurin в `Program Files`).
-2. **Version manifest** — `launchermeta.mojang.com` → версия `1.20.1`
-   (при отсутствии сети берётся сохранённый `version.json`).
-3. **Client jar** — скачивает `client.jar` и сверяет SHA-1.
-4. **Autopatch** — как только jar оказался на диске, запускает встроенный
-   патчер (`KmstrPatcher`, ASM + tiny-remapper): 18 хуков за один проход по
-   zip, результат — `client.kmstr.jar` + `patch.stamp.json`. При повторном
-   запуске патч не повторяется, если совпадают SHA-1 ванильного jar и
-   payload и в патче есть `net/kmstr/KmstrHook.class`.
-5. **Libraries** — 43 jar-файла из манифеста, каждый сверяется по SHA-1.
-6. **Natives** — нативные jar (LWJGL/GLFW/OpenAL), DLL извлекаются в
-   `<data>/natives`.
-7. **Assets** — `indexes/5.json` + objects; уже имеющиеся файлы
-   проверяются по размеру, недостающие качаются в 6 потоков с проверкой
-   SHA-1.
+This is the launcher for the **kamasutra** Minecraft 1.20.1 client. It's a Rust + Tauri v2 app, so it uses the WebView that's already on the system instead of shipping a browser. The job is simple: fetch vanilla 1.20.1 from Mojang, patch it with our own ASM patcher, and keep the patch fresh from GitHub Releases.
 
-После этого **Play** запускает `net.minecraft.client.main.Main` с classpath:
-6 CEF-jar из `<clientDir>\libs\cef` → `client.kmstr.jar` → библиотеки
-манифеста. JVM-флаги и аргументы повторяют `run.bat` клиента; stdout/stderr
-игры пишется в `<gameDir>\logs\launcher-game.log`. Если в
-`<gameDir>\kmstr\accounts.txt` уже есть аккаунты, клиент при старте берёт
-активный аккаунт оттуда — лаунчер показывает в «Playing as …» именно его,
-иначе ник из настроек. Пока игра запущена, кнопка показывает «Playing»;
-после выхода возвращается «Play» и показывает код выхода, если он
-ненулевой. Изменения настроек во время запущенной игры сохраняются и
-применяются при следующем запуске (конвейер не перезапускается).
+## What it does
 
-Патченый jar переиспользуется, только если совпадают SHA-1 ванильного jar,
-payload **и** самого патчера (`patcher_sha1` в `patch.stamp.json`), так что
-обновление правил патчера или payload автоматически вызывает перепатчивание.
+On startup the setup pipeline runs through these steps:
 
-## Данные
+1. **Java runtime** — looks for a JDK 17+ in this order: `javaPath` from settings, `JAVA_HOME`, usual vendor folders (Adoptium, Microsoft, Zulu, Corretto, BellSoft... on Linux `/usr/lib/jvm`, on macOS `/Library/Java/JavaVirtualMachines` + Homebrew), then `PATH`.
+2. **Version manifest** — pulls `1.20.1` from `launchermeta.mojang.com` (or reuses the cached `version.json` when offline).
+3. **Client jar** — downloads vanilla `client.jar` and checks its SHA-1.
+4. **Autopatch** — checks GitHub Releases for a newer patch, then patches `client.jar` in a single pass with `KmstrPatcher` (ASM + tiny-remapper, 45 hooks). Output is `client.kmstr.jar` plus `patch.stamp.json`. If the jar was already built from the same vanilla jar, payload and patcher, this step takes about a second.
+5. **Libraries** — downloads the needed jars and verifies their SHA-1.
+6. **Natives** — unpacks LWJGL/GLFW/OpenAL natives (`.dll`, `.so` or `.dylib`, depending on the OS) into `<data>/natives`.
+7. **Assets** — grabs the asset index (`5.json`) and only the objects it references, SHA-1 checked.
 
-Каталог данных: `%APPDATA%\kmstr-launcher` (переопределяется переменной
-`KMSTR_DATA_DIR`).
+**Play** then starts `net.minecraft.client.main.Main` with the CEF jars from `<clientDir>/libs/cef`, the patched jar and the Minecraft libraries. JVM flags match `run.bat`; stdout/stderr go to `<gameDir>/logs/launcher-game.log` so a crash before log4j wakes up still leaves a trace.
 
-```
-config.json
-versions\1.20.1\version.json
-versions\1.20.1\client.jar
-versions\1.20.1\client.kmstr.jar
-versions\1.20.1\patch.stamp.json
-libraries\...
-natives\*.dll
-tools\kmstr-patcher.jar, kmstr-payload.jar
-```
+The client picks its own account from `<gameDir>/kmstr/accounts.txt`, and the launcher shows the same one. The launcher reads that file too, so it can pass the right UUID/access token to Java and add the authlib-injector agent for ely.by accounts.
 
-Настройки (`config.json`): `username`, `xmsMb`, `xmxMb`, `width`, `height`,
-`javaPath`, `gameDir`, `assetsDir`, `clientDir`.
+## Accounts
 
-Пустое поле = автоопределение:
+- **Offline** — added right in the client menu (Add account → nickname). The launcher just follows whichever account is active in `accounts.txt`.
+- **ely.by** — the client logs in with email/nickname + password (and the 2FA code if the account has 2FA enabled) against `authserver.ely.by` and saves the access token. Before launching, the launcher refreshes the token through `/auth/refresh`, passes the real UUID and token to the game, and adds `-javaagent:<clientDir>/libs/authlib-injector.jar=ely.by`. That's what makes ely.by skins and online servers work. If `authlib-injector.jar` is missing, Play stops with a clear error instead of starting a half-working session.
 
-- `javaPath` — автопоиск JDK 17+;
-- `clientDir` — `KMSTR_CLIENT_DIR` или `%USERPROFILE%\kmstr-client`
-  (нужна папка `libs\cef` с CEF-jar);
-- `assetsDir` — существующий каталог с `indexes\5.json` (например,
-  `ElyPrismLauncher\assets` или `.minecraft\assets`), иначе
-  `<data>\assets`;
-- `gameDir` — `<data>\game`.
+## Patch updates
 
-При первом запуске настройки импортируются из
-`%USERPROFILE%\kmstr-client\launch\run.cfg`, если он есть.
+The client patch lives in GitHub Releases. `.github/workflows/release-patch.yml` runs on a `patch-*` tag and attaches two assets:
 
-## Сборка
+- `kmstr-payload.jar` — our classes, CEF bridge and UI resources
+- `kmstr-patcher.jar` — the patcher (`KmstrPatcher`)
 
-Нужны:
-
-- Rust (stable, `x86_64-pc-windows-gnu`) и MinGW-w64 (`gcc`, `windres`) в
-  PATH;
-- JDK 17 — только для пересборки встроенного патчера, не для самой сборки.
+During the Autopatch step the launcher calls `repos/<repo>/releases/latest`, compares asset ids against `<data>/tools/update.json`, and downloads only what changed. The download goes through the API (`Accept: application/octet-stream`), so it works for private repos too. Before saving, the jar is checked for `net/kmstr/KmstrHook.class` (or `KmstrPatcher.class`). Anything downloaded this way beats the other copies:
 
 ```
+GitHub update  >  client checkout (work/kmstr-official.jar)  >  embedded in the exe
+```
+
+If GitHub is unreachable, rate-limits us or simply has no release yet, the launcher writes `update check skipped: ...` to the log and carries on with whatever is already on disk. A failed update check never blocks setup.
+
+Environment variables:
+
+| variable | what for |
+|---|---|
+| `KMSTR_UPDATE_REPO` | `owner/repo` to pull releases from (default `uglyaz0tix/kmstr-launcher`) |
+| `KMSTR_UPDATE_TOKEN` | GitHub token with `Contents: Read`, needed for a private repo or to avoid the 60 req/h limit |
+| `KMSTR_NO_UPDATE=1` | turns the check off while developing |
+
+To ship an update, refresh the jars and push a tag:
+
+```powershell
+cd C:\Users\egop\kmstr-client
+powershell -ExecutionPolicy Bypass -File patch.ps1
+
+cd C:\Users\egop\kmstr-launcher
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Vendor -SkipPayload
+git add -A; git commit -m "patch: ..."; git push
+git tag patch-2; git push origin patch-2
+```
+
+A few seconds after the tag lands, the release is public and the next client picks it up. You can also run the `release-patch` workflow by hand and type the tag.
+
+## Build
+
+**Windows** needs Rust (stable) and MinGW-w64 (`gcc`, `windres`) on `PATH`, plus JDK 17 — only for compiling `KmstrPatcher`, the launcher itself runs on the bundled system WebView2.
+
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
 
-Результат — `dist\kamasutra.exe` (~5.6 МБ, всё встроено, интернет нужен
-только для загрузки файлов игры) и `dist\WebView2Loader.dll` рядом с ним
-(его exe подгружает при создании окна; копировать нужно оба файла).
-Отладочная сборка: `scripts\build.ps1 -Debug`.
+The binary ends up at `dist\kamasutra.exe` (WebView2Loader.dll is embedded into the exe, so it's a single file). `scripts\build.ps1 -Debug` makes a debug build.
 
-Пересобрать встроенные jar (после правок `tools\java\KmstrPatcher.java`
-или клиентского payload):
+**Linux / macOS** — see [CROSSPLATFORM.md](CROSSPLATFORM.md). Short version:
 
-```
-powershell -ExecutionPolicy Bypass -File scripts\build-vendor.ps1            # патчер + payload
-powershell -ExecutionPolicy Bypass -File scripts\build-vendor.ps1 -SkipPayload  # только патчер
+```bash
+./scripts/build-linux.sh    # -> dist/linux/kmstr-launcher
+./scripts/build-macos.sh    # -> dist/macos/kmstr-launcher
 ```
 
-Payload берётся из `work\kmstr-official.jar` в `KMSTR_CLIENT_DIR`
-(по умолчанию `%USERPROFILE%\kmstr-client`); JDK ищется в
-`C:\Program Files\Eclipse Adoptium`, `Java`, `Microsoft`, `Zulu`, `BellSoft`
-или задаётся через `KMSTR_JDK`. Jar-ы вшиваются в exe через `include_bytes!`,
-поэтому после обновления vendor-файлов обязательно пересоберите exe:
+**CI** — `.github/workflows/build.yml` builds all three platforms on push. The binaries are uploaded as assets of small prereleases (`launcher-windows`, `launcher-linux`, `launcher-macos`). They are prereleases on purpose: `releases/latest` has to stay pointed at the newest `patch-*` release for auto-update. Workflow artifacts aren't used because the account ran out of artifact quota; releases don't count against it.
 
-```
-powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Vendor
-```
+**Vendor jars** (embedded patcher + payload):
 
-## Структура
-
-```
-src-tauri\src\main.rs      команды Tauri: get_state, save_config, start_prepare, play, open_game_folder, окно
-src-tauri\src\config.rs    конфиг, пути, импорт run.cfg, автоопределение каталогов
-src-tauri\src\state.rs     общее состояние, Snapshot, события "state"
-src-tauri\src\pipeline.rs  конвейер загрузки и проверки
-src-tauri\src\mojang.rs    манифест, version.json, библиотеки, ассеты
-src-tauri\src\net.rs       HTTP-агент (native-tls/schannel), скачивание, SHA-1
-src-tauri\src\patch.rs     запуск встроенного патчера, stamp
-src-tauri\src\java.rs      поиск и проверка Java
-src-tauri\src\launch.rs    сборка classpath/JVM-флагов/аргументов, запуск игры
-src-tauri\vendor\          kmstr-patcher.jar, kmstr-payload.jar (include_bytes!)
-tools\java\KmstrPatcher.java  исходник патчера (18 правил инъекции)
-ui\                        интерфейс: index.html, app.css, app.js, шрифты, фон, лого
-scripts\                   build.ps1, build-vendor.ps1, make-icons.ps1 и вспомогательные (serve.js, shot.ps1, cdp.js)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-vendor.ps1              # patcher + payload
+powershell -ExecutionPolicy Bypass -File scripts\build-vendor.ps1 -SkipPayload # patcher only
 ```
 
-## Интерфейс и превью
+`build-vendor.ps1` compiles `tools\java\KmstrPatcher.java` and takes the payload from `work\kmstr-official.jar` in `KMSTR_CLIENT_DIR` (default `%USERPROFILE%\kmstr-client`). It also picks up JDK 17 from `KMSTR_JDK` or the Adoptium install. `scripts\build.ps1 -Vendor` rebuilds the vendor jars and then the exe, since they're baked in with `include_bytes!`.
 
-Окно без системной рамки (1120×700, минимум 980×640), перетаскивание — за
-верхнюю область, кнопки свернуть/развернуть/закрыть — в правом верхнем углу.
-Стиль повторяет клиент: графитовый фон, размытая волна Канагавы, панели
-`rgba(19,20,23,.88)` со скруглением 16, акцент `#ececec`, шрифт DM Sans.
+## Data layout
 
-Открытый в обычном браузере `ui\index.html` работает без бэкенда на
-мок-данных: `?mock=ready|downloading|patching|assets|error|running`,
-`&view=settings`, `&modal=log` (см. `scripts\serve.js` и `scripts\shot.ps1`).
-Для отладки настоящего окна: запустить exe с переменной
-`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9401` и
-использовать `scripts\cdp.js`.
+`%APPDATA%\kmstr-launcher` on Windows, `~/.local/share/kmstr-launcher` on Linux, `~/Library/Application Support/kmstr-launcher` on macOS. `KMSTR_DATA_DIR` overrides all of that.
 
-## Если что-то не так
+```
+config.json
+versions/1.20.1/version.json
+versions/1.20.1/client.jar
+versions/1.20.1/client.kmstr.jar
+versions/1.20.1/patch.stamp.json
+libraries/...
+natives/...
+tools/kmstr-patcher.jar, kmstr-payload.jar, update.json
+```
 
-- **«No Java 17+ runtime found»** — установите JDK 17 (Temurin) или
-  укажите папку/`java.exe` в Settings → Java runtime.
-- **«…CEF jar not found»** — в `clientDir\libs\cef` нет одного из 6 jar
-  (`jcef-api.jar`, `jcefmaven-132.jar`, `commons-compress-1.27.1.jar`,
-  `commons-io-2.18.0.jar`, `gson-2.11.0.jar`, `jcef-natives-windows-amd64.jar`).
-- **Ошибка скачивания** — нажмите «Retry setup»; уже скачанное и
-  проверенное повторно не качается. Подробности — «View log».
+`config.json` keys: `username`, `xmsMb`, `xmxMb`, `width`, `height`, `javaPath`, `gameDir`, `assetsDir`, `clientDir`. Empty values mean "auto":
+
+- `javaPath` — autodetect;
+- `clientDir` — `KMSTR_CLIENT_DIR` or `%USERPROFILE%\kmstr-client`; its `libs\cef` supplies the CEF jars;
+- `assetsDir` — first folder with `indexes\5.json` (Prism/ElyPrism `assets` or `.minecraft\assets`), otherwise `<data>\assets`;
+- `gameDir` — `<data>\game`.
+
+On first run the launcher also tries to import the old `run.cfg` from `%USERPROFILE%\kmstr-client\launch\run.cfg`.
+
+## Where things live
+
+```
+src-tauri/src/main.rs      Tauri commands: get_state, save_config, start_prepare, play, open_game_folder, window_*
+src-tauri/src/config.rs    Config, paths, data dir, legacy run.cfg import
+src-tauri/src/state.rs     shared state, Snapshot, log ring buffer, "state" events
+src-tauri/src/pipeline.rs  the setup pipeline
+src-tauri/src/update.rs    GitHub releases check + patch download
+src-tauri/src/mojang.rs    version.json, OS rules, libraries
+src-tauri/src/net.rs       HTTP (native-tls, schannel on Windows), SHA-1
+src-tauri/src/patch.rs     tool selection, stamp, running KmstrPatcher
+src-tauri/src/java.rs      finding and probing Java
+src-tauri/src/launch.rs    classpath, JVM flags, accounts.txt, ely.by, spawning the game
+src-tauri/vendor/          kmstr-patcher.jar, kmstr-payload.jar, patched webview2-com-sys (include_bytes!)
+tools/java/KmstrPatcher.java  patcher source
+ui/                        frontend: index.html, app.css, app.js (no build step)
+scripts/                   build.ps1, build-vendor.ps1, build-linux.sh, build-macos.sh, preview tooling
+```
+
+## Frontend without the app
+
+`ui/index.html` opens in any browser. Without Tauri it falls back to a scripted mock selected by query string: `?mock=ready|downloading|patching|assets|error|running`, plus `&view=settings` and `&modal=log`. Handy with `scripts/serve.js` and `scripts/shot.ps1`. For devtools in the real window, set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9401` and drive it with `scripts/cdp.js`.
+
+## When something's off
+
+- **"No Java 17+ runtime found"** — install a JDK 17 (Temurin works) or point `javaPath` in Settings → Java runtime at the `bin` folder/`java.exe`.
+- **"CEF runtime jar is missing"** — `clientDir\libs\cef` should hold the CEF jars: `jcef-api.jar`, `jcefmaven-132.jar`, `commons-compress-1.27.1.jar`, `commons-io-2.18.0.jar`, `gson-2.11.0.jar` and the natives jar for your OS (`jcef-natives-windows-amd64.jar`, `jcef-natives-linux-amd64.jar` or `jcef-natives-macosx-*.jar`).
+- **Autopatch failed** — hit Retry setup; if it fails again, the log says which hook choked. View log copies the whole log ring buffer.
+- **Patch update didn't arrive** — check the log for `update check skipped: ...`; usually it's a missing `KMSTR_UPDATE_TOKEN`, a 404 (no release/tag yet) or GitHub being unreachable from your network.
