@@ -1,7 +1,7 @@
 class KamasutraLauncher < Formula
   desc "Launcher for the kamasutra Minecraft 1.20.1 client"
   homepage "https://github.com/uglyaz0tix/kmstr-launcher"
-  version "0.1.0"
+  version "0.1.4"
   license "Proprietary"
 
   on_macos do
