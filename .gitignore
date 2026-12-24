@@ -1,0 +1,15 @@
+# build output
+/src-tauri/target/
+/build/
+/dist/
+/src-tauri/gen/
+/build.log
+/build.out
+/build.err
+/build-vendor.out
+*.out
+*.err
+node_modules/
+
+# local scratch files
+/*.txt
