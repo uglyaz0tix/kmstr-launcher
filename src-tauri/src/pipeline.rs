@@ -166,34 +166,16 @@ fn run(shared: &Shared) -> Result<(), String> {
     // ---------------------------------------------------------- autopatch
     // Runs right here, immediately after the jar exists on disk.
     set_step(shared, STEP_PATCH, "active", "checking", None, true);
-    // Auto-update: pull the newest patcher/payload from the latest GitHub
-    // release. Failures (offline, 404, rate limit) never stop setup: the
-    // previously downloaded, client-checkout or embedded copies are used.
-    if crate::update::enabled() {
-        set_activity(shared, "Checking for client updates", true);
-        let log = |line: String| {
-            shared.update(true, |g| g.log(line));
-        };
-        match crate::update::refresh(&paths.tools, &log) {
-            Ok(Some(msg)) => log(msg),
-            Ok(None) => {}
-            Err(e) => log(format!("update check skipped: {}", e)),
-        }
-    }
-    // Payload priority: GitHub update > client checkout work\kmstr-official.jar
-    // > embedded vendor copy; see patch::ensure_tools.
+    // The payload is taken from the client checkout's work\kmstr-official.jar
+    // when present, so a rebuilt client is picked up without rebuilding the
+    // launcher; the embedded vendor copy is only the fallback.
     let tools = patch::ensure_tools(&paths.tools, &paths.client)?;
     let patcher = tools.patcher;
     let payload = tools.payload;
     let payload_sha = net::sha1_file(&payload).map_err(|e| format!("payload: {}", e))?;
     let patcher_sha = net::sha1_file(&patcher).map_err(|e| format!("patcher: {}", e))?;
     let short_sha = &payload_sha[..12.min(payload_sha.len())];
-    let payload_note = if tools.payload_from_github {
-        let tag = crate::update::read_state(&paths.tools)
-            .map(|s| s.tag)
-            .unwrap_or_default();
-        format!("payload: GitHub update {} ({})", tag, short_sha)
-    } else if tools.payload_from_client {
+    let payload_note = if tools.payload_from_client {
         format!(
             "payload: client build {} ({})",
             paths.client.join("work").join("kmstr-official.jar").display(),
@@ -299,9 +281,7 @@ fn run(shared: &Shared) -> Result<(), String> {
                 continue;
             }
             let name = entry.name().to_string();
-            let lower = name.to_ascii_lowercase();
-            // .dll on Windows, .so on Linux, .dylib on macOS
-            if !(lower.ends_with(".dll") || lower.ends_with(".so") || lower.ends_with(".dylib")) {
+            if !name.to_ascii_lowercase().ends_with(".dll") {
                 continue;
             }
             let base = name.rsplit('/').next().unwrap_or("").to_string();
@@ -314,25 +294,21 @@ fn run(shared: &Shared) -> Result<(), String> {
             if fs::read(&target).map(|old| old == buf).unwrap_or(false) {
                 continue;
             }
-            let tmp = paths.natives.join(format!("{}.tmp", base));
+            let tmp = target.with_extension("dll.tmp");
             fs::write(&tmp, &buf).map_err(|e| format!("{}: {}", tmp.display(), e))?;
             fs::rename(&tmp, &target).map_err(|e| format!("{}: {}", target.display(), e))?;
             dlls += 1;
         }
     }
-    let is_native = |p: &std::path::Path| {
-        p.extension()
-            .map(|x| {
-                let x = x.to_string_lossy().to_ascii_lowercase();
-                x == "dll" || x == "so" || x == "dylib"
-            })
-            .unwrap_or(false)
-    };
     let dll_total = fs::read_dir(&paths.natives)
-        .map(|rd| rd.flatten().filter(|e| is_native(&e.path())).count())
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.path().extension().map(|x| x.eq_ignore_ascii_case("dll")).unwrap_or(false))
+                .count()
+        })
         .unwrap_or(dlls);
-    shared.update(true, |g| g.log(format!("natives ready: {} native files ({} refreshed)", dll_total, dlls)));
-    set_step(shared, STEP_NATIVES, "done", format!("{} natives", dll_total), None, true);
+    shared.update(true, |g| g.log(format!("natives ready: {} dll files ({} refreshed)", dll_total, dlls)));
+    set_step(shared, STEP_NATIVES, "done", format!("{} DLLs", dll_total), None, true);
 
     // ------------------------------------------------------------- assets
     set_step(shared, STEP_ASSETS, "active", "index", None, true);

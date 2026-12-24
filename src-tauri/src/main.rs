@@ -8,7 +8,6 @@ mod net;
 mod patch;
 mod pipeline;
 mod state;
-mod update;
 
 use config::Config;
 use state::{Shared, Snapshot};
@@ -71,16 +70,6 @@ fn open_game_folder(shared: tauri::State<'_, Shared>) -> Result<(), String> {
             .creation_flags(0x0800_0000)
             .spawn()
             .map_err(|e| format!("Could not open Explorer: {}", e))?;
-    }
-    #[cfg(not(windows))]
-    {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(opener)
-            .arg(&dir)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .map_err(|e| format!("Could not open the game folder: {}", e))?;
     }
     Ok(())
 }

@@ -112,18 +112,6 @@ pub fn data_dir() -> PathBuf {
             return PathBuf::from(v).join("kmstr-launcher");
         }
     }
-    // Linux / macOS: ~/.local/share/kmstr-launcher (XDG) or ~/Library/Application Support
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            #[cfg(target_os = "macos")]
-            return PathBuf::from(&home)
-                .join("Library")
-                .join("Application Support")
-                .join("kmstr-launcher");
-            #[cfg(not(target_os = "macos"))]
-            return PathBuf::from(&home).join(".local").join("share").join("kmstr-launcher");
-        }
-    }
     PathBuf::from(".kmstr-launcher")
 }
 
@@ -134,14 +122,7 @@ pub fn default_client_dir() -> String {
             return v;
         }
     }
-    let homes = [
-        std::env::var("USERPROFILE").ok(),
-        std::env::var("HOME").ok(),
-    ];
-    for home in homes.into_iter().flatten() {
-        if home.trim().is_empty() {
-            continue;
-        }
+    if let Ok(home) = std::env::var("USERPROFILE") {
         let p = PathBuf::from(home).join("kmstr-client");
         if p.join("libs").join("cef").is_dir() {
             return p.to_string_lossy().into_owned();
@@ -240,26 +221,18 @@ fn legacy_import() -> Option<Config> {
 }
 
 fn default_assets_dir(data: &Path) -> PathBuf {
-    let mut cands: Vec<PathBuf> = Vec::new();
     if let Ok(appdata) = std::env::var("APPDATA") {
-        cands.push(PathBuf::from(&appdata).join("ElyPrismLauncher").join("assets"));
-        cands.push(PathBuf::from(&appdata).join(".minecraft").join("assets"));
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        let h = PathBuf::from(&home);
-        cands.push(h.join(".local").join("share").join("PrismLauncher").join("assets"));
-        cands.push(h.join(".local").join("share").join("ElyPrismLauncher").join("assets"));
-        cands.push(h.join(".minecraft").join("assets"));
-        cands.push(h.join("Library").join("Application Support").join("PrismLauncher").join("assets"));
-        cands.push(h.join("Library").join("Application Support").join("minecraft").join("assets"));
-    }
-    for cand in cands {
-        if cand
-            .join("indexes")
-            .join(format!("{}.json", ASSET_INDEX_ID))
-            .is_file()
-        {
-            return cand;
+        for cand in [
+            PathBuf::from(&appdata).join("ElyPrismLauncher").join("assets"),
+            PathBuf::from(&appdata).join(".minecraft").join("assets"),
+        ] {
+            if cand
+                .join("indexes")
+                .join(format!("{}.json", ASSET_INDEX_ID))
+                .is_file()
+            {
+                return cand;
+            }
         }
     }
     data.join("assets")

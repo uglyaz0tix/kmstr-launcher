@@ -40,6 +40,17 @@ fn is_valid_jar_with(bytes: &[u8], marker: &str) -> bool {
     }
 }
 
+/// SHA-1 of the client build in `<clientDir>\work\kmstr-official.jar`, or
+/// `None` when the checkout has no valid build yet.
+pub fn client_payload_sha1(client_dir: &Path) -> Option<String> {
+    let path = client_payload_path(client_dir);
+    let bytes = fs::read(&path).ok()?;
+    if !is_valid_jar_with(&bytes, HOOK_MARKER) {
+        return None;
+    }
+    Some(net::sha1_hex(&bytes))
+}
+
 fn client_payload_path(client_dir: &Path) -> PathBuf {
     let mut p = client_dir.to_path_buf();
     for part in CLIENT_PAYLOAD_REL {
@@ -63,98 +74,37 @@ pub struct Tools {
     pub payload: PathBuf,
     /// True when the payload came from the client checkout instead of the embedded copy.
     pub payload_from_client: bool,
-    /// True when the payload was downloaded from the GitHub update release.
-    pub payload_from_github: bool,
 }
 
-const PATCHER_MARKER: &str = "KmstrPatcher.class";
-
-fn github_payload(tools: &Path) -> Option<Vec<u8>> {
-    let st = crate::update::read_state(tools)?;
-    if st.payload_asset == 0 {
-        return None;
-    }
-    let bytes = fs::read(tools.join("kmstr-payload.jar")).ok()?;
-    if is_valid_jar_with(&bytes, HOOK_MARKER) {
-        Some(bytes)
-    } else {
-        None
-    }
-}
-
-fn github_patcher(tools: &Path) -> Option<Vec<u8>> {
-    let st = crate::update::read_state(tools)?;
-    if st.patcher_asset == 0 {
-        return None;
-    }
-    let bytes = fs::read(tools.join("kmstr-patcher.jar")).ok()?;
-    if is_valid_jar_with(&bytes, PATCHER_MARKER) {
-        Some(bytes)
-    } else {
-        None
-    }
-}
-
-/// Unpacks the patcher and payload jars into <data>/tools.
-///
-/// Priority for the payload: (1) the jar downloaded from the GitHub update
-/// release by `update::refresh` (recorded in `update.json`), (2) the client
-/// checkout's `work/kmstr-official.jar` (local development), (3) the embedded
-/// vendor copy. The patcher uses the GitHub-downloaded one when present,
-/// otherwise the embedded copy.
+/// Unpacks the patcher and payload jars into <data>/tools. The payload is
+/// taken from `client_dir\work\kmstr-official.jar` when it is a valid jar, so
+/// updating the client needs no launcher rebuild; otherwise the embedded copy
+/// is used.
 pub fn ensure_tools(tools: &Path, client_dir: &Path) -> Result<Tools, String> {
     fs::create_dir_all(tools).map_err(|e| format!("{}: {}", tools.display(), e))?;
     let patcher = tools.join("kmstr-patcher.jar");
-    match github_patcher(tools) {
-        Some(_) => {}
-        None => write_if_changed(&patcher, PATCHER_JAR)?,
-    }
+    write_if_changed(&patcher, PATCHER_JAR)?;
 
     let payload = tools.join("kmstr-payload.jar");
-    let mut from_client = false;
-    let mut from_github = false;
-    if github_payload(tools).is_some() {
-        from_github = true;
-    } else {
+    let from_client = {
         let candidate = client_payload_path(client_dir);
         match fs::read(&candidate) {
             Ok(bytes) if is_valid_jar_with(&bytes, HOOK_MARKER) => {
                 write_if_changed(&payload, &bytes)?;
-                from_client = true;
+                true
             }
             _ => {
                 write_if_changed(&payload, PAYLOAD_JAR)?;
+                false
             }
         }
-    }
+    };
     Ok(Tools {
         patcher,
         payload,
         payload_from_client: from_client,
-        payload_from_github: from_github,
     })
 }
-
-/// SHA-1 pair (payload, patcher) of the jars `ensure_tools` would select right
-/// now, without touching the disk. Used by `play()` to notice that a newer
-/// payload (client rebuild or GitHub update) has not been patched in yet.
-pub fn effective_tool_sha1(tools: &Path, client_dir: &Path) -> (String, String) {
-    let payload_sha = match github_payload(tools) {
-        Some(bytes) => net::sha1_hex(&bytes),
-        None => match fs::read(client_payload_path(client_dir)) {
-            Ok(bytes) if is_valid_jar_with(&bytes, HOOK_MARKER) => net::sha1_hex(&bytes),
-            _ => net::sha1_hex(PAYLOAD_JAR),
-        },
-    };
-    let patcher_sha = match github_patcher(tools) {
-        Some(bytes) => net::sha1_hex(&bytes),
-        None => net::sha1_hex(PATCHER_JAR),
-    };
-    (payload_sha, patcher_sha)
-}
-
-
-
 pub fn read_stamp(path: &Path) -> Option<Stamp> {
     fs::read_to_string(path)
         .ok()

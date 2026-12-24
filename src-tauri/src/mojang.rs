@@ -126,28 +126,7 @@ pub fn main_class(vj: &Value) -> String {
     }
 }
 
-/// Mojang `os.name` for the machine we are running on.
-fn os_name() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "windows"
-    } else if cfg!(target_os = "macos") {
-        "osx"
-    } else {
-        "linux"
-    }
-}
-
-/// Mojang `os.arch` rule matching (x86_64 / arm64).
-fn os_arch_matches(want: &str) -> bool {
-    match want {
-        "x86_64" | "x64" | "amd64" => cfg!(target_arch = "x86_64"),
-        "arm64" | "aarch64" => cfg!(target_arch = "aarch64"),
-        "x86" | "i386" => cfg!(target_arch = "x86"),
-        _ => false,
-    }
-}
-
-/// Mojang rule evaluation for this machine (OS + arch, no demo features).
+/// Mojang rule evaluation for this machine (Windows, x86_64, no demo).
 pub fn rules_allow(lib: &Value) -> bool {
     let rules = match lib.get("rules").and_then(|r| r.as_array()) {
         Some(r) => r,
@@ -158,11 +137,11 @@ pub fn rules_allow(lib: &Value) -> bool {
         let mut applies = true;
         if let Some(os) = rule.get("os") {
             let name = str_at(os, "name");
-            if !name.is_empty() && name != os_name() {
+            if !name.is_empty() && name != "windows" {
                 applies = false;
             }
             let arch = str_at(os, "arch");
-            if !arch.is_empty() && !os_arch_matches(arch) {
+            if !arch.is_empty() && arch != "x86_64" {
                 applies = false;
             }
         }
@@ -215,9 +194,10 @@ pub fn resolve_libraries(vj: &Value) -> LibSet {
             continue;
         }
         let name = str_at(lib, "name");
-        // platform native bundles (:natives-windows / :natives-linux / :natives-macos...)
-        // are already filtered to this OS + arch by rules_allow
         let native_entry = name.contains(":natives-");
+        if native_entry && !name.ends_with(":natives-windows") {
+            continue;
+        }
         let downloads = lib.get("downloads");
         let from_downloads = downloads
             .and_then(|d| d.get("artifact"))

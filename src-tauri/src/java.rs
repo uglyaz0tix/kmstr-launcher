@@ -20,8 +20,7 @@ fn java_exe(dir: &Path) -> PathBuf {
 }
 
 fn vendor_dirs() -> Vec<PathBuf> {
-    #[cfg(windows)]
-    let roots: Vec<PathBuf> = [
+    let roots = [
         r"C:\Program Files\Eclipse Adoptium",
         r"C:\Program Files\Java",
         r"C:\Program Files\Microsoft",
@@ -30,35 +29,8 @@ fn vendor_dirs() -> Vec<PathBuf> {
         r"C:\Program Files\BellSoft",
         r"C:\Program Files\Semeru",
         r"C:\Program Files\Temurin",
-    ]
-    .iter()
-    .map(PathBuf::from)
-    .collect();
-    #[cfg(target_os = "macos")]
-    let roots: Vec<PathBuf> = vec![
-        PathBuf::from("/Library/Java/JavaVirtualMachines"),
-        PathBuf::from("/opt/homebrew/opt/openjdk@17/libexec"),
-        PathBuf::from("/opt/homebrew/opt/openjdk@21/libexec"),
-        PathBuf::from("/usr/local/opt/openjdk@17/libexec"),
-        PathBuf::from("/usr/local/opt/openjdk@21/libexec"),
-    ];
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    let roots: Vec<PathBuf> = vec![
-        PathBuf::from("/usr/lib/jvm"),
-        PathBuf::from("/usr/java"),
-        PathBuf::from("/opt/java"),
-        PathBuf::from("/opt/jdk"),
     ];
     let mut found: Vec<(u8, String, PathBuf)> = Vec::new();
-    // On macOS some roots above are JDK homes themselves (Homebrew), not folders of JDKs:
-    // add their java binary directly as a candidate.
-    #[cfg(target_os = "macos")]
-    for root in &roots {
-        let exe = java_exe(root);
-        if exe.is_file() {
-            found.push((1, root.to_string_lossy().to_lowercase(), exe));
-        }
-    }
     for root in roots {
         if let Ok(rd) = std::fs::read_dir(root) {
             for entry in rd.flatten() {

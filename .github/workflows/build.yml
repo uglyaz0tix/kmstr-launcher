@@ -14,29 +14,9 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            tag: launcher-windows
-            binary: src-tauri/target/release/kmstr-launcher.exe
-          - os: ubuntu-22.04
-            tag: launcher-linux
-            binary: src-tauri/target/release/kmstr-launcher
-          - os: macos-latest
-            tag: launcher-macos
-            binary: src-tauri/target/release/kmstr-launcher
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
-            libssl-dev libayatana-appindicator3-dev patchelf
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -52,71 +32,14 @@ jobs:
       - name: Build
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
-      # Binaries are published as release assets (not workflow artifacts):
+      # The binary goes to a prerelease instead of a workflow artifact:
       # artifacts count against the account storage quota, releases do not.
-      # Each OS gets its own prerelease tag, so the newest `patch-*` release
-      # stays `releases/latest` for the launcher auto-update.
-      - name: Prepare binary
-        shell: bash
-        run: |
-          mkdir -p release-assets
-          case "${{ runner.os }}" in
-            Windows) name="kmstr-launcher-windows-x64.exe" ;;
-            Linux)   name="kmstr-launcher-linux-x64" ;;
-            macOS)   name="kmstr-launcher-macos-$(uname -m)" ;;
-          esac
-          cp "${{ matrix.binary }}" "release-assets/$name"
-          ls -la release-assets
-
       - name: Publish binary
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ matrix.tag }}
-          name: ${{ matrix.tag }}
+          tag_name: launcher-windows
+          name: launcher-windows
           prerelease: true
           make_latest: 'false'
           overwrite_files: true
-          files: release-assets/*
-
-  # Keeps the Homebrew formula and the MacPorts Portfile in sync with the
-  # freshly built binaries (version + sha256 from the GitHub asset digests).
-  packaging:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Read release asset digests
-        id: digests
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          sha_of() {
-            gh api "repos/${{ github.repository }}/releases/tags/$1" \
-              --jq ".assets[] | select(.name==\"$2\") | .digest" 2>/dev/null | sed 's/^sha256://' | head -n1
-          }
-          echo "mac_arm=$(sha_of launcher-macos kmstr-launcher-macos-arm64)" >> "$GITHUB_OUTPUT"
-          echo "mac_x64=$(sha_of launcher-macos kmstr-launcher-macos-x86_64)" >> "$GITHUB_OUTPUT"
-          echo "linux=$(sha_of launcher-linux kmstr-launcher-linux-x64)" >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
-
-      - name: Update Formula and Portfile
-        run: |
-          python3 scripts/update-packaging.py "0.1.${{ github.run_number }}" \
-            "${{ steps.digests.outputs.mac_arm }}" \
-            "${{ steps.digests.outputs.mac_x64 }}" \
-            "${{ steps.digests.outputs.linux }}"
-
-      - name: Commit packaging files
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/kamasutra-launcher.rb macports/Portfile
-          if git diff --cached --quiet; then
-            echo "packaging files already up to date"
-            exit 0
-          fi
-          git commit -m "chore: packaging checksums for build ${{ github.run_number }}"
-          git push
+          files: src-tauri/target/release/kmstr-launcher.exe

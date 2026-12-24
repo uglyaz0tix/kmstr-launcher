@@ -29,44 +29,21 @@ pub fn offline_uuid(name: &str) -> String {
 }
 
 /// CEF runtime jars, in lookup order: CEF ships newer gson/commons than the
-/// launcher does, so its jars must come first on the classpath. The native
-/// bundle differs per OS/arch and is appended by `cef_natives_jar()`.
-const CEF_JARS: [&str; 5] = [
+/// launcher does, so its jars must come first on the classpath.
+const CEF_JARS: [&str; 6] = [
     "jcef-api.jar",
     "jcefmaven-132.jar",
     "commons-compress-1.27.1.jar",
     "commons-io-2.18.0.jar",
     "gson-2.11.0.jar",
+    "jcef-natives-windows-amd64.jar",
 ];
-
-fn cef_natives_jar() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "jcef-natives-windows-amd64.jar"
-    } else if cfg!(target_os = "macos") {
-        if cfg!(target_arch = "aarch64") {
-            "jcef-natives-macosx-arm64.jar"
-        } else {
-            "jcef-natives-macosx-amd64.jar"
-        }
-    } else {
-        "jcef-natives-linux-amd64.jar"
-    }
-}
-
-/// Native library extracted by the pipeline for this OS.
-fn is_native_file(name: &str) -> bool {
-    let n = name.to_ascii_lowercase();
-    n.ends_with(".dll") || n.ends_with(".so") || n.ends_with(".dylib")
-}
 
 /// authlib-injector for ely.by accounts: `<client>/libs/authlib-injector.jar`.
 fn authlib_agent(paths: &Paths) -> PathBuf {
     let libs = paths.cef_dir.parent().unwrap_or(&paths.cef_dir);
     libs.join("authlib-injector.jar")
 }
-
-/// ely.by Yggdrasil authserver used for token refresh before launch.
-const ELY_AUTH_SERVER: &str = "https://authserver.ely.by";
 
 fn jvm_flags(xms_mb: u32, xmx_mb: u32) -> Vec<String> {
     let mut f: Vec<String> = Vec::with_capacity(28);
@@ -101,10 +78,6 @@ fn jvm_flags(xms_mb: u32, xmx_mb: u32) -> Vec<String> {
     ] {
         f.push(s.to_string());
     }
-    // GLFW/Cocoa on macOS only starts on the first thread
-    if cfg!(target_os = "macos") {
-        f.push("-XstartOnFirstThread".to_string());
-    }
     f
 }
 
@@ -130,8 +103,8 @@ fn plan(cfg: &crate::config::Config, paths: &Paths, java_path: &str) -> Result<L
     if !paths.patched_jar.is_file() {
         return Err("Patched client jar is missing. Run Verify files first.".to_string());
     }
-    let mut classpath: Vec<PathBuf> = Vec::with_capacity(CEF_JARS.len() + libs.jars.len() + 2);
-    for name in CEF_JARS.iter().chain(std::iter::once(&cef_natives_jar())) {
+    let mut classpath: Vec<PathBuf> = Vec::with_capacity(CEF_JARS.len() + libs.jars.len() + 1);
+    for name in CEF_JARS {
         let p = paths.cef_dir.join(name);
         if !p.is_file() {
             return Err(format!(
@@ -152,15 +125,7 @@ fn plan(cfg: &crate::config::Config, paths: &Paths, java_path: &str) -> Result<L
         }
         classpath.push(p);
     }
-    let have_native = fs::read_dir(&paths.natives)
-        .map(|rd| {
-            rd.flatten().any(|e| {
-                let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-                is_native_file(&name) && name.contains("lwjgl")
-            })
-        })
-        .unwrap_or(false);
-    if !have_native {
+    if !paths.natives.join("lwjgl.dll").is_file() {
         return Err("Natives are missing. Run Verify files first.".to_string());
     }
     let _ = cfg;
@@ -193,7 +158,6 @@ fn spawn_game(shared: &Shared) -> Result<Child, String> {
     let mut token = "0".to_string();
     let uuid = match account.as_mut() {
         Some(a) if a.kind == "ely" => {
-            refresh_ely_token(&paths.game, a);
             if !a.token.is_empty() {
                 token = a.token.clone();
             }
@@ -342,94 +306,6 @@ fn is_uuid(s: &str) -> bool {
     })
 }
 
-fn dash_uuid(raw: &str) -> String {
-    let h: String = raw.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if h.len() != 32 {
-        return String::new();
-    }
-    format!(
-        "{}-{}-{}-{}-{}",
-        &h[0..8],
-        &h[8..12],
-        &h[12..16],
-        &h[16..20],
-        &h[20..32]
-    )
-}
-
-/// Rewrites the matching `account=` line of accounts.txt with the (possibly
-/// refreshed) name, UUID, access token and client token.
-fn persist_account(game_dir: &Path, a: &ActiveAccount) {
-    let path = game_dir.join("kmstr").join("accounts.txt");
-    let Ok(text) = fs::read_to_string(&path) else {
-        return;
-    };
-    let mut out = String::with_capacity(text.len() + 64);
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("account=") {
-            let id = rest.split('\t').next().unwrap_or("");
-            if id.trim() == a.id {
-                out.push_str(&format!(
-                    "account={}\t{}\t{}\t{}\t{}\t{}\n",
-                    a.id, a.name, a.kind, a.uuid, a.token, a.client_token
-                ));
-                continue;
-            }
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    let _ = crate::config::write_atomic(&path, out.as_bytes());
-}
-
-/// Refreshes the ely.by access token before launch (`POST /auth/refresh`).
-/// On success the new token/profile is written back to accounts.txt; on any
-/// failure the stored token is kept so the game can still start offline.
-fn refresh_ely_token(game_dir: &Path, a: &mut ActiveAccount) {
-    if a.token.is_empty() || a.client_token.is_empty() {
-        return;
-    }
-    let body = serde_json::json!({
-        "accessToken": a.token,
-        "clientToken": a.client_token,
-        "requestUser": false
-    })
-    .to_string();
-    let agent = crate::net::agent();
-    let url = format!("{}/auth/refresh", ELY_AUTH_SERVER);
-    let Ok(resp) = agent
-        .post(&url)
-        .set("Content-Type", "application/json")
-        .send_string(&body)
-    else {
-        return;
-    };
-    let Ok(text) = resp.into_string() else {
-        return;
-    };
-    let Ok(v) = serde_json::from_str::<Value>(&text) else {
-        return;
-    };
-    let Some(tok) = v.get("accessToken").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) else {
-        return;
-    };
-    a.token = tok.to_string();
-    if let Some(ct) = v.get("clientToken").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
-        a.client_token = ct.to_string();
-    }
-    if let Some(sp) = v.get("selectedProfile") {
-        if let Some(n) = sp.get("name").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
-            a.name = n.to_string();
-        }
-        let id = dash_uuid(sp.get("id").and_then(|x| x.as_str()).unwrap_or(""));
-        if !id.is_empty() {
-            a.uuid = id;
-        }
-    }
-    persist_account(game_dir, a);
-}
-
 /// Profile the client will actually play as: the active account from
 /// `<gameDir>/kmstr/accounts.txt`, or the legacy fallback name when the
 /// client has not created its account store yet.
@@ -451,14 +327,10 @@ pub fn play(shared: &Shared) -> Result<(), String> {
             return Err("Setup is not finished yet.".to_string());
         }
         let paths = shared.paths(&g);
-        // same priority as patch::ensure_tools: GitHub update > client checkout > embedded
-        let (payload_sha, patcher_sha) = patch::effective_tool_sha1(&paths.tools, &paths.client);
-        match patch::read_stamp(&paths.stamp) {
-            Some(stamp) => {
-                !payload_sha.eq_ignore_ascii_case(&stamp.payload_sha1)
-                    || !patcher_sha.eq_ignore_ascii_case(&stamp.patcher_sha1)
-            }
-            None => true,
+        match (patch::client_payload_sha1(&paths.client), patch::read_stamp(&paths.stamp)) {
+            (Some(sha), Some(stamp)) => !sha.eq_ignore_ascii_case(&stamp.payload_sha1),
+            (Some(_), None) => true,
+            _ => false,
         }
     };
     if stale {
@@ -552,7 +424,7 @@ pub fn play(shared: &Shared) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{dash_uuid, is_uuid, offline_uuid, parse_accounts};
+    use super::{is_uuid, offline_uuid, parse_accounts};
 
     #[test]
     fn offline_uuid_matches_known_profile() {
@@ -589,9 +461,5 @@ mod tests {
         assert!(parse_accounts("").is_none());
     }
 
-    #[test]
-    fn ely_uuid_without_dashes_is_padded() {
-        assert_eq!(dash_uuid("069a79f444e94726a5befca90e38aaf5"), "069a79f4-44e9-4726-a5be-fca90e38aaf5");
-        assert_eq!(dash_uuid("short"), "");
-    }
+
 }
