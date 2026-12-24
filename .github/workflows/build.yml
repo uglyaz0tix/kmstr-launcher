@@ -9,6 +9,9 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -16,13 +19,13 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: kmstr-launcher-windows
+            tag: launcher-windows
             binary: src-tauri/target/release/kmstr-launcher.exe
           - os: ubuntu-22.04
-            artifact: kmstr-launcher-linux
+            tag: launcher-linux
             binary: src-tauri/target/release/kmstr-launcher
           - os: macos-latest
-            artifact: kmstr-launcher-macos
+            tag: launcher-macos
             binary: src-tauri/target/release/kmstr-launcher
     runs-on: ${{ matrix.os }}
     steps:
@@ -49,7 +52,28 @@ jobs:
       - name: Build
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
-      - uses: actions/upload-artifact@v4
+      # Binaries are published as release assets (not workflow artifacts):
+      # artifacts count against the account storage quota, releases do not.
+      # Each OS gets its own prerelease tag, so the newest `patch-*` release
+      # stays `releases/latest` for the launcher auto-update.
+      - name: Prepare binary
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          case "${{ runner.os }}" in
+            Windows) name="kmstr-launcher-windows-x64.exe" ;;
+            Linux)   name="kmstr-launcher-linux-x64" ;;
+            macOS)   name="kmstr-launcher-macos-$(uname -m)" ;;
+          esac
+          cp "${{ matrix.binary }}" "release-assets/$name"
+          ls -la release-assets
+
+      - name: Publish binary
+        uses: softprops/action-gh-release@v2
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.binary }}
+          tag_name: ${{ matrix.tag }}
+          name: ${{ matrix.tag }}
+          prerelease: true
+          make_latest: 'false'
+          overwrite_files: true
+          files: release-assets/*
